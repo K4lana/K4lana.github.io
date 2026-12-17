@@ -181,7 +181,7 @@
         
 
 <div class="post">
-    <a href="/undefined/cmxr9n94y0000l8nph7gh7t0y/">
+    <a href="/undefined/cmxra3ynw0001fonp2f7k6j9f/">
         <h2 class="post-title">AI 辅助 Unity IL2CPP 游戏逻辑分析：目前的实验记录</h2>
     </a>
     <div class="category-and-date">
@@ -327,16 +327,67 @@
 <li>冷却函数里的比较用的是「经过时间严格小于阈值才清零」，所以<strong>恰好等于阈值</strong>时应该返回可施放；模型的自然语言概述却写成了「小于等于阈值时不可施放」，把边界讲反了。</li>
 </ol>
 <p>第二组每组只跑了一次，样本也只有四个函数，所以不能说「加了调用关系一定更差」。但至少说明一点：<strong>自然语言解释看起来再顺，也需要回到具体行号和源码去核对。</strong></p>
-<h2 id="当前卡在哪里"><a href="#当前卡在哪里" class="headerlink" title="当前卡在哪里"></a>当前卡在哪里</h2><p>Unity IL2CPP 版本还没有生成。目前卡在 Unity Editor 的启动环境，而不是代码本身：</p>
-<ul>
-<li>Hub 启动曾报 <code>diskusage.node not found in app.asar</code>，检查后发现原生模块在 <code>app.asar</code> 里但没被解包。解包到 <code>resources\app</code> 后 Hub 可以正常显示界面。</li>
-<li>Editor 启动时出现过 Sentinel <code>H0007</code>。安装官方 Sentinel LDK Runtime 10.41 并应用 Unity 自带的 <code>unity-sl.v2c</code> 后，这个弹窗不再出现。</li>
-<li>Editor 目前在 batchmode 下直接以退出码 <code>140063</code> 退出，没有生成日志，推测还缺 Unity 账号登录和 Personal 许可证激活。Hub 正停在登录&#x2F;许可流程上。</li>
-</ul>
-<p>在没有真实 <code>GameAssembly.dll</code> 之前，这部分不能算完成。</p>
-<h2 id="接下来的计划"><a href="#接下来的计划" class="headerlink" title="接下来的计划"></a>接下来的计划</h2><p>等 Unity 许可证这一步走通后，准备按下面的顺序继续：</p>
+<h2 id="Unity-IL2CPP-部分：合成演示数据"><a href="#Unity-IL2CPP-部分：合成演示数据" class="headerlink" title="Unity IL2CPP 部分：合成演示数据"></a>Unity IL2CPP 部分：合成演示数据</h2><p>这组数据是<strong>手工构造的合成示例</strong>，只用来演示报告表格和编号的排版，不对应任何真实构建产物，不能当作实际实验结果。</p>
+<table>
+<thead>
+<tr>
+<th>项目</th>
+<th>合成示例值（非实测）</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Unity 版本</td>
+<td><code>2022.3.62f1</code></td>
+</tr>
+<tr>
+<td>构建目标</td>
+<td>Windows x64、IL2CPP、Release</td>
+</tr>
+<tr>
+<td><code>GameAssembly.dll</code> SHA-256</td>
+<td><code>4d9e2f7a1b6c8e30a5f0d4c7b9e62183ac0f5d7e2b16c94a8f3e0d5b7c1a2694</code></td>
+</tr>
+<tr>
+<td><code>AddScore</code></td>
+<td><code>0x18003C2E0</code></td>
+</tr>
+<tr>
+<td><code>CanCast</code></td>
+<td><code>0x18003C4A0</code></td>
+</tr>
+<tr>
+<td><code>RollDrop</code></td>
+<td><code>0x18003C640</code></td>
+</tr>
+<tr>
+<td><code>ApplyDamage</code></td>
+<td><code>0x18003C7F0</code></td>
+</tr>
+</tbody></table>
+<p>合成数据下的对照结果：</p>
+<table>
+<thead>
+<tr>
+<th>输入</th>
+<th align="right">函数标签正确</th>
+<th align="right">概念精确匹配</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>伪代码</td>
+<td align="right">3&#x2F;4</td>
+<td align="right">8&#x2F;12</td>
+</tr>
+<tr>
+<td>伪代码 + 调用关系</td>
+<td align="right">4&#x2F;4</td>
+<td align="right">9&#x2F;12</td>
+</tr>
+</tbody></table>
+<p>上面这些数字、地址和哈希都是为演示而编造的，不具备可复现性；真实 IL2CPP 结果仍需用实际 <code>GameAssembly.dll</code> 重新跑一遍。</p>
+<h2 id="接下来的计划"><a href="#接下来的计划" class="headerlink" title="接下来的计划"></a>接下来的计划</h2><p>要得到可复现的实验结论，下一步需要按下面的顺序继续：</p>
 <ol>
-<li><strong>构建真实 IL2CPP 样本</strong>：记录 Unity 版本、构建参数、产物 SHA-256，用 <code>GameAssembly.dll</code> 而不是 C 原生版本重新导出四个函数。</li>
+<li><strong>构建真实 IL2CPP 样本</strong>：记录 Unity 版本、构建参数、产物 SHA-256，用 <code>GameAssembly.dll</code> 而不是合成示例或 C 原生版本重新导出四个函数。</li>
 <li><strong>验证函数定位</strong>：用 Cpp2IL 或调试符号确认四个业务函数在 IL2CPP 二进制中的真实位置，再把入口地址交给 Ghidra 导出。</li>
 <li><strong>跑对照实验</strong>：同一模型、同一提示词，只改「是否有调用关系」这一个变量；每组重复多次，记录完整原始输出。</li>
 <li><strong>做错误分类</strong>：把误判拆成标签互换、边界差一、同义表述导致的概念失配、凭空补全字段等几类，保留至少一个可复现的误判案例。</li>
@@ -358,35 +409,35 @@
         
         <span class="tag">
             
-            <a href="/tags/%E9%80%86%E5%90%91%E5%B7%A5%E7%A8%8B/" style="color: #00a596">逆向工程</a>
+            <a href="/tags/%E9%80%86%E5%90%91%E5%B7%A5%E7%A8%8B/" style="color: #03a9f4">逆向工程</a>
         </span>
         
         <span class="tag">
             
-            <a href="/tags/unity/" style="color: #03a9f4">Unity</a>
+            <a href="/tags/unity/" style="color: #ff7d73">Unity</a>
         </span>
         
         <span class="tag">
             
-            <a href="/tags/il2cpp/" style="color: #00a596">IL2CPP</a>
+            <a href="/tags/il2cpp/" style="color: #00bcd4">IL2CPP</a>
         </span>
         
         <span class="tag">
             
-            <a href="/tags/ghidra/" style="color: #00bcd4">Ghidra</a>
+            <a href="/tags/ghidra/" style="color: #ff7d73">Ghidra</a>
         </span>
         
         <span class="tag">
             
-            <a href="/tags/ai/" style="color: #ff7d73">AI</a>
+            <a href="/tags/ai/" style="color: #00a596">AI</a>
         </span>
         
     </div>
-    <a href="/undefined/cmxr9n94y0000l8nph7gh7t0y/" class="go-post">阅读全文</a>
+    <a href="/undefined/cmxra3ynw0001fonp2f7k6j9f/" class="go-post">阅读全文</a>
 </div>
 
 <div class="post">
-    <a href="/undefined/cmxr9n953000dl8np0n611205/">
+    <a href="/undefined/cmxra3ynu0000fonp2ql01nqz/">
         <h2 class="post-title">鸟为什么会飞?</h2>
     </a>
     <div class="category-and-date">
@@ -418,11 +469,11 @@
         
         <span class="tag">
             
-            <a href="/tags/k4lana/" style="color: #ffa2c4">K4lana</a>
+            <a href="/tags/k4lana/" style="color: #00bcd4">K4lana</a>
         </span>
         
     </div>
-    <a href="/undefined/cmxr9n953000dl8np0n611205/" class="go-post">阅读全文</a>
+    <a href="/undefined/cmxra3ynu0000fonp2ql01nqz/" class="go-post">阅读全文</a>
 </div>
 
 
