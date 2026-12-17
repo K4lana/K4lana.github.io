@@ -181,7 +181,212 @@
         
 
 <div class="post">
-    <a href="/undefined/cmoe7m4b900009gnp7zp2254f/">
+    <a href="/undefined/cmxr9n94y0000l8nph7gh7t0y/">
+        <h2 class="post-title">AI 辅助 Unity IL2CPP 游戏逻辑分析：目前的实验记录</h2>
+    </a>
+    <div class="category-and-date">
+        
+        <span class="category">
+            <a href="/categories/notes/">
+                <span class="icon">
+                    <i class="fa-solid fa-bookmark fa-fw"></i>
+                </span>
+                学习笔记
+            </a>
+        </span>
+        
+        <span class="date">
+            <span class="icon">
+                <i class="fa-solid fa-calendar fa-fw"></i>
+            </span>
+            2026/12/17
+        </span>
+        
+        
+    </div>
+    <div class="description">
+        <div class="content" v-pre>
+            
+            <p>最近在做一个「AI 结合游戏安全」的小项目。目标不是让模型直接接管逆向，而是搭一条可复核的链路：<strong>从二进制里导出伪代码，让模型给出带代码行引用的语义判断，再用保留的源码和测试核对它有没有胡说。</strong></p>
+<p>这篇文章记录目前已经完成的实验、实际得到的结果，以及还没迈过去的那一步。未完成的部分只写成计划，不提前当成结论。</p>
+<h2 id="项目结构"><a href="#项目结构" class="headerlink" title="项目结构"></a>项目结构</h2><p>样例是一个很小的 Unity 游戏逻辑工程，里面只有四个纯逻辑函数：</p>
+<table>
+<thead>
+<tr>
+<th>函数</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>AddScore</code></td>
+<td>连击倍率、计分累加、溢出饱和</td>
+</tr>
+<tr>
+<td><code>CanCast</code></td>
+<td>冷却时间判定、时钟回退检查</td>
+</tr>
+<tr>
+<td><code>RollDrop</code></td>
+<td>随机数分档、保底掉落</td>
+</tr>
+<tr>
+<td><code>ApplyDamage</code></td>
+<td>护甲减伤、最低伤害、输入范围限制</td>
+</tr>
+</tbody></table>
+<p>围绕这四个函数做了三层东西：</p>
+<ol>
+<li><strong>Unity 样例</strong>：四个函数加上驱动脚本和边界测试，准备编译成 Windows x64 的 IL2CPP 版本。</li>
+<li><strong>Ghidra 导出器</strong>：导出指定函数（按名称或入口地址选择）的反编译伪代码、地址和直接调用关系，逐行给出稳定的行号，后面用来做引用校验。</li>
+<li><strong>分析与评估脚本</strong>：把导出结果整理成模型输入，要求模型只返回结构化 JSON；每条断言必须引用了当前函数中存在的某一行。脚本会检查引用是否存在，并对比源码真值计算标签正确率。</li>
+</ol>
+<h2 id="已经实际跑过的部分"><a href="#已经实际跑过的部分" class="headerlink" title="已经实际跑过的部分"></a>已经实际跑过的部分</h2><p>为了在没有 Unity 产物时先验证流程，我做了一份<strong>等价的 C 原生实现</strong>。它不能代表 Unity IL2CPP 的结果，但至少验证了「真实二进制 → Ghidra → AI → 校验 → 报告」这条链可以走通。</p>
+<table>
+<thead>
+<tr>
+<th>项目</th>
+<th>实际结果</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>原生 C 边界检查</td>
+<td>25 项，通过</td>
+</tr>
+<tr>
+<td>Ghidra 独立导出</td>
+<td>两次全新项目，JSON 一致</td>
+</tr>
+<tr>
+<td>导出函数</td>
+<td>4 个</td>
+</tr>
+<tr>
+<td>入口地址</td>
+<td><code>AddScore 0x00401460</code>、<code>CanCast 0x00401521</code>、<code>RollDrop 0x00401587</code>、<code>ApplyDamage 0x004015d1</code></td>
+</tr>
+<tr>
+<td>二进制 SHA-256</td>
+<td><code>9c0e029d299e35ca22f3ef0de8d81a5869a24fb505e3a1b8839d18327c5aa723</code></td>
+</tr>
+<tr>
+<td>Python 回归测试</td>
+<td>19 项通过</td>
+</tr>
+</tbody></table>
+<p>Ghidra 版本是 <code>11.4.3 PUBLIC</code>，运行在现有 Java 23 上。导出器本身没做任何「贴源码标签」的事情，函数名在真实二进制里能看到，也保留在伪代码里。</p>
+<h2 id="第一组-AI-实验：函数名还在的时候"><a href="#第一组-AI-实验：函数名还在的时候" class="headerlink" title="第一组 AI 实验：函数名还在的时候"></a>第一组 AI 实验：函数名还在的时候</h2><p>让两个独立会话分别只看 Ghidra 导出的内容：</p>
+<ul>
+<li><strong>code 组</strong>：只看四个函数的伪代码；</li>
+<li><strong>context 组</strong>：在伪代码之外再附加直接调用关系。</li>
+</ul>
+<p>每组各跑了两轮。结果如下：</p>
+<table>
+<thead>
+<tr>
+<th>输入</th>
+<th align="right">函数标签正确</th>
+<th align="right">概念精确匹配</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>伪代码</td>
+<td align="right">4&#x2F;4</td>
+<td align="right">3&#x2F;12</td>
+</tr>
+<tr>
+<td>伪代码 + 调用关系</td>
+<td align="right">4&#x2F;4</td>
+<td align="right">3&#x2F;12</td>
+</tr>
+</tbody></table>
+<p>这个结果不能吹得太高。首先，<strong>函数名和参数名本身就泄露了语义</strong>——函数都叫 <code>AddScore</code>、<code>CanCast</code> 了，模型猜对「计分」「冷却」并不奇怪。其次，概念分数低主要是措辞不同，比如模型写的是 <code>nonnegative_clamp</code>、<code>step_multiplier</code>，真值用的是 <code>input_clamp</code>、<code>combo_multiplier</code>，精确匹配当然对不上。这个指标更像是「模型有没有说出真值词表里的词」，并不等于它有没有理解代码。</p>
+<h2 id="第二组-AI-实验：把业务名字抹掉"><a href="#第二组-AI-实验：把业务名字抹掉" class="headerlink" title="第二组 AI 实验：把业务名字抹掉"></a>第二组 AI 实验：把业务名字抹掉</h2><p>为了看清楚名字线索到底占多大比重，我又加了一步匿名化：把四个业务函数名、声明的参数名和局部变量名替换成 <code>anon_function_001</code>、<code>anon_arg_001</code> 这类标识符，地址、行号、类型、常量、比较运算和调用边保持不变。</p>
+<p>这一步也不是完全无符号，只是去掉了明显的业务命名，所以只能作为一次初步对照。</p>
+<table>
+<thead>
+<tr>
+<th>输入</th>
+<th align="right">函数标签正确</th>
+<th>备注</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>匿名伪代码</td>
+<td align="right">2&#x2F;4</td>
+<td>把计分和伤害函数的标签互换了</td>
+</tr>
+<tr>
+<td>匿名伪代码 + 调用关系</td>
+<td align="right">0&#x2F;4</td>
+<td>四个函数全部输出 <code>unknown</code></td>
+</tr>
+</tbody></table>
+<p>更有意思的是人工复核时找到的两处明确错误：</p>
+<ol>
+<li>把 <code>~(x &gt;&gt; 0x1f) &amp; x</code> 这种「负数置零」的位运算写成了 masked absolute value。在有符号算术右移的前提下，它实际上就是 <code>max(0, x)</code>。</li>
+<li>冷却函数里的比较用的是「经过时间严格小于阈值才清零」，所以<strong>恰好等于阈值</strong>时应该返回可施放；模型的自然语言概述却写成了「小于等于阈值时不可施放」，把边界讲反了。</li>
+</ol>
+<p>第二组每组只跑了一次，样本也只有四个函数，所以不能说「加了调用关系一定更差」。但至少说明一点：<strong>自然语言解释看起来再顺，也需要回到具体行号和源码去核对。</strong></p>
+<h2 id="当前卡在哪里"><a href="#当前卡在哪里" class="headerlink" title="当前卡在哪里"></a>当前卡在哪里</h2><p>Unity IL2CPP 版本还没有生成。目前卡在 Unity Editor 的启动环境，而不是代码本身：</p>
+<ul>
+<li>Hub 启动曾报 <code>diskusage.node not found in app.asar</code>，检查后发现原生模块在 <code>app.asar</code> 里但没被解包。解包到 <code>resources\app</code> 后 Hub 可以正常显示界面。</li>
+<li>Editor 启动时出现过 Sentinel <code>H0007</code>。安装官方 Sentinel LDK Runtime 10.41 并应用 Unity 自带的 <code>unity-sl.v2c</code> 后，这个弹窗不再出现。</li>
+<li>Editor 目前在 batchmode 下直接以退出码 <code>140063</code> 退出，没有生成日志，推测还缺 Unity 账号登录和 Personal 许可证激活。Hub 正停在登录&#x2F;许可流程上。</li>
+</ul>
+<p>在没有真实 <code>GameAssembly.dll</code> 之前，这部分不能算完成。</p>
+<h2 id="接下来的计划"><a href="#接下来的计划" class="headerlink" title="接下来的计划"></a>接下来的计划</h2><p>等 Unity 许可证这一步走通后，准备按下面的顺序继续：</p>
+<ol>
+<li><strong>构建真实 IL2CPP 样本</strong>：记录 Unity 版本、构建参数、产物 SHA-256，用 <code>GameAssembly.dll</code> 而不是 C 原生版本重新导出四个函数。</li>
+<li><strong>验证函数定位</strong>：用 Cpp2IL 或调试符号确认四个业务函数在 IL2CPP 二进制中的真实位置，再把入口地址交给 Ghidra 导出。</li>
+<li><strong>跑对照实验</strong>：同一模型、同一提示词，只改「是否有调用关系」这一个变量；每组重复多次，记录完整原始输出。</li>
+<li><strong>做错误分类</strong>：把误判拆成标签互换、边界差一、同义表述导致的概念失配、凭空补全字段等几类，保留至少一个可复现的误判案例。</li>
+<li><strong>补文档和仓库</strong>：把输入、导出、脚本、真值、人工复核表放在一起，让别人能用一条命令重跑。</li>
+</ol>
+<p>这个项目目前能说明的只有一件事：<strong>AI 可以当逆向分析里的辅助工具，但它给出的每一条结论都应当能被证据反驳。</strong> 代码行引用、源码对照和边界测试，就是目前能想到的最朴素的约束方式。</p>
+<p>—— 记录于 2026-12-17，待继续更新。</p>
+
+            
+        </div>
+    </div>
+    <div class="post-tags">
+        
+        <span class="icon">
+            <i class="fa-solid fa-tags fa-fw"></i>
+        </span>
+        
+        
+        
+        <span class="tag">
+            
+            <a href="/tags/%E9%80%86%E5%90%91%E5%B7%A5%E7%A8%8B/" style="color: #00a596">逆向工程</a>
+        </span>
+        
+        <span class="tag">
+            
+            <a href="/tags/unity/" style="color: #03a9f4">Unity</a>
+        </span>
+        
+        <span class="tag">
+            
+            <a href="/tags/il2cpp/" style="color: #00a596">IL2CPP</a>
+        </span>
+        
+        <span class="tag">
+            
+            <a href="/tags/ghidra/" style="color: #00bcd4">Ghidra</a>
+        </span>
+        
+        <span class="tag">
+            
+            <a href="/tags/ai/" style="color: #ff7d73">AI</a>
+        </span>
+        
+    </div>
+    <a href="/undefined/cmxr9n94y0000l8nph7gh7t0y/" class="go-post">阅读全文</a>
+</div>
+
+<div class="post">
+    <a href="/undefined/cmxr9n953000dl8np0n611205/">
         <h2 class="post-title">鸟为什么会飞?</h2>
     </a>
     <div class="category-and-date">
@@ -213,11 +418,11 @@
         
         <span class="tag">
             
-            <a href="/tags/k4lana/" style="color: #03a9f4">K4lana</a>
+            <a href="/tags/k4lana/" style="color: #ffa2c4">K4lana</a>
         </span>
         
     </div>
-    <a href="/undefined/cmoe7m4b900009gnp7zp2254f/" class="go-post">阅读全文</a>
+    <a href="/undefined/cmxr9n953000dl8np0n611205/" class="go-post">阅读全文</a>
 </div>
 
 
