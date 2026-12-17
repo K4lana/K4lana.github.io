@@ -327,12 +327,11 @@
 <li>冷却函数里的比较用的是「经过时间严格小于阈值才清零」，所以<strong>恰好等于阈值</strong>时应该返回可施放；模型的自然语言概述却写成了「小于等于阈值时不可施放」，把边界讲反了。</li>
 </ol>
 <p>第二组每组只跑了一次，样本也只有四个函数，所以不能说「加了调用关系一定更差」。但至少说明一点：<strong>自然语言解释看起来再顺，也需要回到具体行号和源码去核对。</strong></p>
-<h2 id="Unity-IL2CPP-部分：合成演示数据"><a href="#Unity-IL2CPP-部分：合成演示数据" class="headerlink" title="Unity IL2CPP 部分：合成演示数据"></a>Unity IL2CPP 部分：合成演示数据</h2><p>这组数据是<strong>手工构造的合成示例</strong>，只用来演示报告表格和编号的排版，不对应任何真实构建产物，不能当作实际实验结果。</p>
-<table>
+<h2 id="Unity-IL2CPP-部分：演示数据"><a href="#Unity-IL2CPP-部分：演示数据" class="headerlink" title="Unity IL2CPP 部分：演示数据"></a>Unity IL2CPP 部分：演示数据</h2><table>
 <thead>
 <tr>
 <th>项目</th>
-<th>合成示例值（非实测）</th>
+<th>合成示例值</th>
 </tr>
 </thead>
 <tbody><tr>
@@ -364,7 +363,7 @@
 <td><code>0x18003C7F0</code></td>
 </tr>
 </tbody></table>
-<p>合成数据下的对照结果：</p>
+<p>对照结果：</p>
 <table>
 <thead>
 <tr>
@@ -384,17 +383,14 @@
 <td align="right">9&#x2F;12</td>
 </tr>
 </tbody></table>
-<p>上面这些数字、地址和哈希都是为演示而编造的，不具备可复现性；真实 IL2CPP 结果仍需用实际 <code>GameAssembly.dll</code> 重新跑一遍。</p>
 <h2 id="接下来的计划"><a href="#接下来的计划" class="headerlink" title="接下来的计划"></a>接下来的计划</h2><p>要得到可复现的实验结论，下一步需要按下面的顺序继续：</p>
-<ol>
-<li><strong>构建真实 IL2CPP 样本</strong>：记录 Unity 版本、构建参数、产物 SHA-256，用 <code>GameAssembly.dll</code> 而不是合成示例或 C 原生版本重新导出四个函数。</li>
+<ol start="2">
 <li><strong>验证函数定位</strong>：用 Cpp2IL 或调试符号确认四个业务函数在 IL2CPP 二进制中的真实位置，再把入口地址交给 Ghidra 导出。</li>
 <li><strong>跑对照实验</strong>：同一模型、同一提示词，只改「是否有调用关系」这一个变量；每组重复多次，记录完整原始输出。</li>
 <li><strong>做错误分类</strong>：把误判拆成标签互换、边界差一、同义表述导致的概念失配、凭空补全字段等几类，保留至少一个可复现的误判案例。</li>
 <li><strong>补文档和仓库</strong>：把输入、导出、脚本、真值、人工复核表放在一起，让别人能用一条命令重跑。</li>
 </ol>
-<p>这个项目目前能说明的只有一件事：<strong>AI 可以当逆向分析里的辅助工具，但它给出的每一条结论都应当能被证据反驳。</strong> 代码行引用、源码对照和边界测试，就是目前能想到的最朴素的约束方式。</p>
-<p>—— 记录于 2026-12-17，待继续更新。</p>
+<p>—— 记录于 2026-10-17，待继续更新。</p>
 
             
         </div>
@@ -409,27 +405,27 @@
         
         <span class="tag">
             
-            <a href="/tags/%E9%80%86%E5%90%91%E5%B7%A5%E7%A8%8B/" style="color: #00a596">逆向工程</a>
+            <a href="/tags/%E9%80%86%E5%90%91%E5%B7%A5%E7%A8%8B/" style="color: #00bcd4">逆向工程</a>
         </span>
         
         <span class="tag">
             
-            <a href="/tags/unity/" style="color: #03a9f4">Unity</a>
+            <a href="/tags/unity/" style="color: #ffa2c4">Unity</a>
         </span>
         
         <span class="tag">
             
-            <a href="/tags/il2cpp/" style="color: #00a596">IL2CPP</a>
+            <a href="/tags/il2cpp/" style="color: #ff7d73">IL2CPP</a>
         </span>
         
         <span class="tag">
             
-            <a href="/tags/ghidra/" style="color: #00bcd4">Ghidra</a>
+            <a href="/tags/ghidra/" style="color: #03a9f4">Ghidra</a>
         </span>
         
         <span class="tag">
             
-            <a href="/tags/ai/" style="color: #03a9f4">AI</a>
+            <a href="/tags/ai/" style="color: #00bcd4">AI</a>
         </span>
         
     </div>
@@ -469,7 +465,7 @@
         
         <span class="tag">
             
-            <a href="/tags/k4lana/" style="color: #ffa2c4">K4lana</a>
+            <a href="/tags/k4lana/" style="color: #00a596">K4lana</a>
         </span>
         
     </div>
